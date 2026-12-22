@@ -10,14 +10,20 @@ function getSingleHeader(value: string | string[] | undefined): string | undefin
   return value;
 }
 
-function extractAegisApiKey(req: Request): string | undefined {
-  const explicit = getSingleHeader(req.headers['x-aegis-api-key'])?.trim();
+function extractProxyonApiKey(req: Request): string | undefined {
+  const explicit = (
+    getSingleHeader(req.headers['x-proxyon-api-key']) ??
+    getSingleHeader(req.headers['x-aegis-api-key'])
+  )?.trim();
   if (explicit) {
     return explicit;
   }
 
   const authHeader = getSingleHeader(req.headers.authorization)?.trim();
-  if (authHeader?.startsWith('Bearer aegis_live_')) {
+  if (
+    authHeader?.startsWith('Bearer proxyon_live_') ||
+    authHeader?.startsWith('Bearer aegis_live_')
+  ) {
     return authHeader.slice('Bearer '.length).trim();
   }
 
@@ -32,13 +38,13 @@ export async function chatCompletionsHandler(req: Request, res: Response): Promi
 
   const upstreamApiKey = getSingleHeader(req.headers['x-upstream-api-key'])?.trim();
   const sessionIdHeader = getSingleHeader(req.headers['x-session-id'])?.trim();
-  const aegisApiKey = extractAegisApiKey(req);
+  const proxyonApiKey = extractProxyonApiKey(req);
 
   const result = await processChatCompletion({
     gatewayId,
     rawInput: req.body as ChatCompletionRequest,
     upstreamApiKey: upstreamApiKey || undefined,
-    aegisApiKey,
+    aegisApiKey: proxyonApiKey,
     sessionIdHeader: sessionIdHeader || undefined,
   });
 

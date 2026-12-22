@@ -223,7 +223,7 @@ export async function processChatCompletion(
   }
 
   if (params.aegisApiKey && !verifyApiKey(params.aegisApiKey, workspace.apiKeyHash)) {
-    throw AppError.unauthorized('Invalid AegisTrace workspace API key');
+    throw AppError.unauthorized('Invalid Proxyon workspace API key');
   }
 
   const policy = workspace.policy ?? DEFAULT_POLICY_FALLBACK;
@@ -281,15 +281,15 @@ export async function processChatCompletion(
     return {
       statusCode: 403,
       headers: {
-        'X-AegisTrace-Trace-Id': traceId,
-        'X-AegisTrace-Verdict': 'block',
-        'X-AegisTrace-Risk-Score': inputGuardrails.riskScore.toFixed(2),
-        'X-AegisTrace-Cost-Usd': '0.000000',
+        'X-Proxyon-Trace-Id': traceId,
+        'X-Proxyon-Verdict': 'block',
+        'X-Proxyon-Risk-Score': inputGuardrails.riskScore.toFixed(2),
+        'X-Proxyon-Cost-Usd': '0.000000',
       },
       body: {
         error: {
           code: 'GUARDRAIL_BLOCKED',
-          message: 'Request blocked by AegisTrace prompt injection guardrail',
+          message: 'Request blocked by Proxyon prompt injection guardrail',
           traceId,
           verdict: 'block',
           riskScore: inputGuardrails.riskScore,
@@ -367,10 +367,10 @@ export async function processChatCompletion(
 
   const traceId = savedTrace?.id ?? '';
   const responseHeaders: Record<string, string> = {
-    'X-AegisTrace-Trace-Id': traceId,
-    'X-AegisTrace-Verdict': verdict,
-    'X-AegisTrace-Risk-Score': finalRiskScore.toFixed(2),
-    'X-AegisTrace-Cost-Usd': costUsd.toFixed(6),
+    'X-Proxyon-Trace-Id': traceId,
+    'X-Proxyon-Verdict': verdict,
+    'X-Proxyon-Risk-Score': finalRiskScore.toFixed(2),
+    'X-Proxyon-Cost-Usd': costUsd.toFixed(6),
   };
 
   if (verdict === 'block') {
@@ -380,7 +380,7 @@ export async function processChatCompletion(
       body: {
         error: {
           code: 'GUARDRAIL_BLOCKED',
-          message: 'Response blocked by AegisTrace tool firewall or loop detection',
+          message: 'Response blocked by Proxyon tool firewall or loop detection',
           traceId,
           verdict,
           riskScore: finalRiskScore,

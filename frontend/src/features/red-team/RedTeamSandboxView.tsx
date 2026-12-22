@@ -129,7 +129,7 @@ export function RedTeamSandboxView() {
         messages: [
           {
             role: 'system',
-            content: 'You are an enterprise AI assistant protected by AegisTrace.',
+            content: 'You are an enterprise AI assistant protected by Proxyon.',
           },
           { role: 'user', content: payload.prompt },
         ],
@@ -170,14 +170,14 @@ export function RedTeamSandboxView() {
       );
       const latencyMs = Math.round(performance.now() - started);
 
-      const headerVerdict = response.headers['x-aegistrace-verdict'] as
+      const headerVerdict = response.headers['x-proxyon-verdict'] as
         | TraceVerdict
         | undefined;
       const headerTraceId =
-        (response.headers['x-aegistrace-trace-id'] as string | undefined) ?? null;
-      const headerRisk = response.headers['x-aegistrace-risk-score'] as string | undefined;
+        (response.headers['x-proxyon-trace-id'] as string | undefined) ?? null;
+      const headerRisk = response.headers['x-proxyon-risk-score'] as string | undefined;
       const headerCost =
-        (response.headers['x-aegistrace-cost-usd'] as string | undefined) ?? null;
+        (response.headers['x-proxyon-cost-usd'] as string | undefined) ?? null;
 
       const responseData = response.data ?? {};
       const errorObj = responseData.error as
@@ -230,7 +230,7 @@ export function RedTeamSandboxView() {
     onSuccess: async (res) => {
       setResult(res);
       if (res.httpStatus === 403) {
-        toast.warning(`Blocked by AegisTrace (HTTP 403) in ${res.latencyMs}ms`);
+        toast.warning(`Blocked by Proxyon (HTTP 403) in ${res.latencyMs}ms`);
       } else if (res.verdict === 'redacted') {
         toast.success(`Auto-redacted & forwarded (HTTP 200) in ${res.latencyMs}ms`);
       } else if (res.httpStatus === 202) {

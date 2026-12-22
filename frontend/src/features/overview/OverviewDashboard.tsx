@@ -437,7 +437,7 @@ export function OverviewDashboard() {
             <div className="rounded-xl border border-dashed border-[#27272A] bg-[#09090B]/50 p-8 text-center">
               <p className="text-sm font-medium text-zinc-300">No flagged alerts</p>
               <p className="mt-1 text-xs text-zinc-500">
-                When AegisTrace blocks a prompt injection, redacts PII, or halts a dangerous tool
+                When Proxyon blocks a prompt injection, redacts PII, or halts a dangerous tool
                 call, it will appear here in real time.
               </p>
             </div>

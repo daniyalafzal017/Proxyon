@@ -1,6 +1,6 @@
 import axios, { AxiosError } from "axios";
 
-const TOKEN_STORAGE_KEY = "aegistrace_auth_token";
+const TOKEN_STORAGE_KEY = "proxyon_auth_token";
 
 function normalizeApiUrl(raw?: string): string {
   const cleaned = raw?.trim().replace(/\/+$/, "");

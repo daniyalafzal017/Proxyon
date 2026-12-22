@@ -115,7 +115,7 @@ const CREDIT_CARD_REGEX = /\b(?:\d[ -]*?){13,19}\b/g;
 const SK_API_KEY_REGEX = /\bsk-(?:proj-|ant-api\d+-|live-|test-)?[A-Za-z0-9_-]{16,}\b/g;
 const GITHUB_TOKEN_REGEX = /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/g;
 const AWS_KEY_REGEX = /\bAKIA[0-9A-Z]{16}\b/g;
-const AEGIS_KEY_REGEX = /\baegis_live_[A-Za-z0-9]{16,}\b/g;
+const PROXYON_KEY_REGEX = /\b(?:proxyon|aegis)_live_[A-Za-z0-9]{16,}\b/g;
 
 function passesLuhnCheck(digits: string): boolean {
   let sum = 0;
@@ -235,9 +235,9 @@ function redactString(input: string, counters: RedactionCounters): string {
     return '[REDACTED_AWS_KEY]';
   });
 
-  result = result.replace(AEGIS_KEY_REGEX, () => {
+  result = result.replace(PROXYON_KEY_REGEX, () => {
     counters.aegisKey += 1;
-    return '[REDACTED_AEGIS_KEY]';
+    return '[REDACTED_PROXYON_KEY]';
   });
 
   result = result.replace(EMAIL_REGEX, () => {

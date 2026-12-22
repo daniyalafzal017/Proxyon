@@ -14,16 +14,58 @@ import { overviewRouter, tracesRouter } from './features/traces/traces.routes';
 import { errorHandler } from './shared/middleware/error-handler';
 import { notFoundHandler } from './shared/middleware/not-found';
 
+function buildAllowedOrigins(rawOrigin: string): string[] | true {
+  const entries = rawOrigin
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (entries.includes('*')) {
+    return true;
+  }
+
+  return entries;
+}
+
 export function createApp(): Express {
   const app = express();
+  const allowedOrigins = buildAllowedOrigins(env.CORS_ORIGIN);
 
-  app.use(helmet());
   app.use(
-    cors({
-      origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
-      credentials: true,
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
+
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        // Allow server-to-server / curl requests with no Origin header
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (allowedOrigins === true) {
+          callback(null, true);
+          return;
+        }
+        const normalized = origin.replace(/\/+$/, '');
+        if (allowedOrigins.includes(normalized)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
+      credentials: true,
+      exposedHeaders: [
+        'X-Proxyon-Trace-Id',
+        'X-Proxyon-Verdict',
+        'X-Proxyon-Risk-Score',
+        'X-Proxyon-Cost-Usd',
+      ],
+    }),
+  );
+
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/health', healthRouter);

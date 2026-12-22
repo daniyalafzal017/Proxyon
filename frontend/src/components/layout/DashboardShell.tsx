@@ -117,7 +117,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <p className="text-sm font-semibold tracking-tight text-zinc-50">
-              AegisTrace
+              Proxyon
             </p>
             <p className="font-mono text-[10px] text-zinc-500">AI Gateway Control Plane</p>
           </div>
@@ -169,7 +169,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <Shield className="h-4 w-4 text-emerald-400" />
             </div>
             <SheetTitle className="text-sm font-semibold tracking-tight">
-              AegisTrace
+              Proxyon
             </SheetTitle>
           </SheetHeader>
 

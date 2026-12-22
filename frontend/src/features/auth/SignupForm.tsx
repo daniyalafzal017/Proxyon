@@ -57,29 +57,31 @@ export function SignupForm() {
   }
 
   return (
-    <div className="grid min-h-screen w-full bg-[#09090B] lg:grid-cols-2">
-      {/* Left Brand & Onboarding Panel */}
-      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[#27272A] bg-[#0C0C0E] p-12 lg:flex">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_20%_15%,rgba(16,185,129,0.14),transparent_65%)]" />
+    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#09090B] px-6 py-12">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgba(16,185,129,0.12),transparent_65%)]" />
 
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
-            <Shield className="h-5 w-5 text-emerald-400" />
+      <div className="relative grid w-full max-w-5xl items-center gap-10 lg:grid-cols-12 lg:gap-12">
+        {/* Left Brand & Onboarding Summary */}
+        <div className="hidden space-y-6 lg:col-span-6 lg:block">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 shadow-[0_0_24px_-6px_rgba(16,185,129,0.5)]">
+              <Shield className="h-5 w-5 text-emerald-400" />
+            </div>
+            <div>
+              <p className="text-base font-semibold tracking-tight text-zinc-50">Proxyon</p>
+              <p className="font-mono text-[11px] text-zinc-500">AI Gateway &amp; Guardrails</p>
+            </div>
           </div>
-          <div>
-            <p className="text-base font-semibold tracking-tight text-zinc-50">AegisTrace</p>
-            <p className="font-mono text-[11px] text-zinc-500">AI Gateway &amp; Guardrails</p>
-          </div>
-        </div>
 
-        <div className="relative max-w-lg space-y-6">
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-zinc-50">
-            Provision your dedicated AI Gateway in seconds.
-          </h1>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Creating a workspace automatically generates a unique gateway endpoint, a SHA-256
-            hashed proxy API key, and active PII/injection guardrails.
-          </p>
+          <div className="space-y-3">
+            <h1 className="text-3xl font-semibold leading-tight tracking-tight text-zinc-50">
+              Provision your dedicated AI Gateway in seconds.
+            </h1>
+            <p className="text-sm leading-relaxed text-zinc-400">
+              Creating a workspace automatically generates a unique gateway endpoint, a SHA-256
+              hashed proxy API key, and active PII &amp; injection guardrails.
+            </p>
+          </div>
 
           <div className="rounded-xl border border-[#27272A] bg-[#111113]/90 p-4 font-mono text-xs text-zinc-300">
             <p className="mb-2 text-[10px] uppercase tracking-wider text-zinc-500">
@@ -87,112 +89,112 @@ export function SignupForm() {
             </p>
             <pre className="overflow-x-auto leading-relaxed text-emerald-300">
 {`const openai = new OpenAI({
-  baseURL: "https://api.aegistrace/v1/gateway/ag_...",
+  baseURL: "https://proxyon.up.railway.app/api/v1/gateway/px_.../v1",
 });`}
             </pre>
           </div>
-        </div>
 
-        <div className="relative flex items-center gap-2 font-mono text-xs text-zinc-500">
-          <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
-          Zero plaintext API keys stored at rest
-        </div>
-      </div>
-
-      {/* Right Signup Form */}
-      <div className="flex flex-col items-center justify-center px-6 py-12 lg:px-16">
-        <div className="w-full max-w-md space-y-8">
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10">
-              <Shield className="h-5 w-5 text-emerald-400" />
-            </div>
-            <span className="text-base font-semibold text-zinc-50">AegisTrace</span>
+          <div className="flex items-center gap-2 font-mono text-xs text-zinc-500">
+            <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
+            Zero plaintext API keys stored at rest
           </div>
+        </div>
 
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-zinc-50">
-              Create your workspace
-            </h2>
-            <p className="mt-1.5 text-sm text-zinc-400">
-              Get your live Gateway URL, API key, and guardrail policy immediately.
+        {/* Right Signup Card */}
+        <div className="lg:col-span-6">
+          <div className="mx-auto w-full max-w-md rounded-2xl border border-[#27272A] bg-[#111113]/95 p-7 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset,0_20px_50px_-15px_rgba(0,0,0,0.8)] sm:p-8">
+            <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10">
+                <Shield className="h-5 w-5 text-emerald-400" />
+              </div>
+              <span className="text-base font-semibold text-zinc-50">Proxyon</span>
+            </div>
+
+            <div className="mb-6">
+              <h2 className="text-xl font-semibold tracking-tight text-zinc-50">
+                Create your workspace
+              </h2>
+              <p className="mt-1 text-sm text-zinc-400">
+                Get your live Proxyon Gateway URL, API key, and guardrail policy immediately.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {error && (
+                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+                  {error}
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label htmlFor="workspaceName" className="text-xs font-medium text-zinc-300">
+                  Workspace name
+                </label>
+                <Input
+                  id="workspaceName"
+                  type="text"
+                  placeholder="Production Gateway"
+                  value={workspaceName}
+                  onChange={(e) => setWorkspaceName(e.target.value)}
+                  className="h-10"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="email" className="text-xs font-medium text-zinc-300">
+                  Work email
+                </label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-10"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="password" className="text-xs font-medium text-zinc-300">
+                  Password
+                </label>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="h-10"
+                  required
+                />
+              </div>
+
+              <Button type="submit" size="lg" className="mt-2 w-full" disabled={submitting}>
+                {submitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Provisioning workspace...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    Create workspace
+                  </>
+                )}
+              </Button>
+            </form>
+
+            <p className="mt-6 text-center text-xs text-zinc-400">
+              Already have a workspace?{' '}
+              <Link href="/login" className="font-medium text-emerald-400 hover:underline">
+                Sign in
+              </Link>
             </p>
           </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {error && (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
-                {error}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label htmlFor="workspaceName" className="text-xs font-medium text-zinc-300">
-                Workspace name
-              </label>
-              <Input
-                id="workspaceName"
-                type="text"
-                placeholder="Production Gateway"
-                value={workspaceName}
-                onChange={(e) => setWorkspaceName(e.target.value)}
-                className="h-10"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="email" className="text-xs font-medium text-zinc-300">
-                Work email
-              </label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="h-10"
-                required
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="password" className="text-xs font-medium text-zinc-300">
-                Password
-              </label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                placeholder="At least 8 characters"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="h-10"
-                required
-              />
-            </div>
-
-            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Provisioning workspace...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4" />
-                  Create workspace
-                </>
-              )}
-            </Button>
-          </form>
-
-          <p className="text-center text-xs text-zinc-400">
-            Already have a workspace?{' '}
-            <Link href="/login" className="font-medium text-emerald-400 hover:underline">
-              Sign in
-            </Link>
-          </p>
         </div>
       </div>
     </div>

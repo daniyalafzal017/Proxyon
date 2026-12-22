@@ -85,9 +85,9 @@ export function ConnectGatewayView() {
     }
   }, [lastCreatedApiKey]);
 
-  const gatewayId = activeWorkspace?.gatewayId ?? 'ag_your_gateway_id';
+  const gatewayId = activeWorkspace?.gatewayId ?? 'px_your_gateway_id';
   const liveBaseUrl = `${API_BASE_URL}/api/v1/gateway/${gatewayId}/v1`;
-  const displayKeyForSnippet = revealedKey ?? 'aegis_live_YOUR_WORKSPACE_KEY';
+  const displayKeyForSnippet = revealedKey ?? 'proxyon_live_YOUR_WORKSPACE_KEY';
 
   const regenerateMutation = useMutation({
     mutationFn: () => regenerateApiKeyRequest(activeWorkspace?.id),
@@ -106,7 +106,7 @@ export function ConnectGatewayView() {
       const started = performance.now();
       const headers: Record<string, string> = {};
       if (revealedKey) {
-        headers['x-aegis-api-key'] = revealedKey;
+        headers['x-proxyon-api-key'] = revealedKey;
       }
       if (upstreamApiKey.trim()) {
         headers['x-upstream-api-key'] = upstreamApiKey.trim();
@@ -119,7 +119,7 @@ export function ConnectGatewayView() {
           messages: [
             {
               role: 'user',
-              content: 'Reply with OK to confirm live AegisTrace gateway connectivity.',
+              content: 'Reply with OK to confirm live Proxyon gateway connectivity.',
             },
           ],
           max_tokens: 16,
@@ -129,8 +129,8 @@ export function ConnectGatewayView() {
       );
 
       const latencyMs = Math.round(performance.now() - started);
-      const traceId = (response.headers['x-aegistrace-trace-id'] as string | undefined) ?? null;
-      const verdict = (response.headers['x-aegistrace-verdict'] as string | undefined) ?? 'allow';
+      const traceId = (response.headers['x-proxyon-trace-id'] as string | undefined) ?? null;
+      const verdict = (response.headers['x-proxyon-verdict'] as string | undefined) ?? 'allow';
 
       return {
         ok: true,
@@ -138,7 +138,7 @@ export function ConnectGatewayView() {
         latencyMs,
         traceId,
         verdict,
-        message: 'Live upstream LLM responded through AegisTrace and persisted trace.',
+        message: 'Live upstream LLM responded through Proxyon and persisted trace.',
       };
     },
     onSuccess: async (result) => {
@@ -174,7 +174,7 @@ const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
   baseURL: "${liveBaseUrl}",
   defaultHeaders: {
-    "x-aegis-api-key": "${displayKeyForSnippet}",
+    "x-proxyon-api-key": "${displayKeyForSnippet}",
     "x-upstream-api-key": process.env.OPENAI_API_KEY!,
   },
 });
@@ -190,7 +190,7 @@ client = OpenAI(
     api_key=os.environ["OPENAI_API_KEY"],
     base_url="${liveBaseUrl}",
     default_headers={
-        "x-aegis-api-key": "${displayKeyForSnippet}",
+        "x-proxyon-api-key": "${displayKeyForSnippet}",
         "x-upstream-api-key": os.environ["OPENAI_API_KEY"],
     },
 )
@@ -208,7 +208,7 @@ const llm = new ChatOpenAI({
   configuration: {
     baseURL: "${liveBaseUrl}",
     defaultHeaders: {
-      "x-aegis-api-key": "${displayKeyForSnippet}",
+      "x-proxyon-api-key": "${displayKeyForSnippet}",
       "x-upstream-api-key": process.env.OPENAI_API_KEY!,
     },
   },
@@ -217,13 +217,13 @@ const llm = new ChatOpenAI({
 const res = await llm.invoke("Summarize recent support tickets.");`,
       curl: `curl -X POST "${liveBaseUrl}/chat/completions" \\
   -H "Content-Type: application/json" \\
-  -H "x-aegis-api-key: ${displayKeyForSnippet}" \\
+  -H "x-proxyon-api-key: ${displayKeyForSnippet}" \\
   -H "x-upstream-api-key: $OPENAI_API_KEY" \\
   -H "x-session-id: prod-session-01" \\
   -d '{
     "model": "gpt-4o-mini",
     "messages": [
-      { "role": "user", "content": "Hello AegisTrace!" }
+      { "role": "user", "content": "Hello Proxyon!" }
     ]
   }'`,
     }),
@@ -238,7 +238,7 @@ const res = await llm.invoke("Summarize recent support tickets.");`,
             Connect Gateway
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Route any OpenAI-compatible SDK through AegisTrace with a 1-line baseURL change.
+            Route any OpenAI-compatible SDK through Proxyon with a 1-line baseURL change.
           </p>
         </div>
       </div>
@@ -339,7 +339,7 @@ const res = await llm.invoke("Summarize recent support tickets.");`,
                 <span className="truncate">
                   {revealedKey && showPlainKey
                     ? revealedKey
-                    : 'aegis_live_••••••••••••••••••••••••••••••••••••••••'}
+                    : 'proxyon_live_••••••••••••••••••••••••••••••••••••••••'}
                 </span>
                 {revealedKey && (
                   <button

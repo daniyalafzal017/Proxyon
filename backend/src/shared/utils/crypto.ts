@@ -15,11 +15,11 @@ export async function verifyPassword(
 }
 
 export function generateGatewayId(): string {
-  return `ag_${crypto.randomBytes(6).toString('hex')}`;
+  return `px_${crypto.randomBytes(6).toString('hex')}`;
 }
 
 export function generateApiKey(): string {
-  return `aegis_live_${crypto.randomBytes(24).toString('hex')}`;
+  return `proxyon_live_${crypto.randomBytes(24).toString('hex')}`;
 }
 
 /**

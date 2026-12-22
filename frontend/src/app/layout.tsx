@@ -16,7 +16,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'AegisTrace — AI Gateway & Agent Observability',
+  title: 'Proxyon — AI Gateway & Agent Observability',
   description:
     'Developer-first LLM gateway with deterministic guardrails, live tracing, FinOps telemetry, and AI incident analysis.',
 };

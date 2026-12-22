@@ -1,6 +1,6 @@
-# AegisTrace
+# Proxyon
 
-**AegisTrace** is a developer-first AI Gateway, deterministic Guardrails runtime, and Agent Observability platform built on **Node.js + Express + Drizzle ORM + Neon** (`backend/`) and **Next.js App Router + Tailwind CSS + Recharts** (`frontend/`).
+**Proxyon** is a developer-first AI Gateway, deterministic Guardrails runtime, and Agent Observability platform built on **Node.js + Express + Drizzle ORM + Neon** (`backend/`) and **Next.js App Router + Tailwind CSS + Recharts** (`frontend/`).
 
 ---
 
@@ -61,9 +61,9 @@ import OpenAI from 'openai';
 
 const client = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY, // optional in mock mode
-  baseURL: 'https://your-backend.up.railway.app/api/v1/gateway/ag_xxxxxxxxxxxx/v1',
+  baseURL: 'https://proxyon.up.railway.app/api/v1/gateway/px_xxxxxxxxxxxx/v1',
   defaultHeaders: {
-    'x-aegis-api-key': 'aegis_live_...',
+    'x-proxyon-api-key': 'proxyon_live_...',
     'x-upstream-api-key': process.env.OPENAI_API_KEY ?? '',
   },
 });

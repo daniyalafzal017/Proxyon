@@ -18,9 +18,37 @@ export const MODEL_PRICING: Readonly<Record<string, ModelPricing>> = Object.free
     inputPer1M: 3.0,
     outputPer1M: 15.0,
   },
+  'claude-3-7-sonnet': {
+    inputPer1M: 3.0,
+    outputPer1M: 15.0,
+  },
+  'claude-sonnet-4': {
+    inputPer1M: 3.0,
+    outputPer1M: 15.0,
+  },
   'gemini-2.5-pro': {
     inputPer1M: 1.25,
     outputPer1M: 10.0,
+  },
+  'gemini-2.5-flash': {
+    inputPer1M: 0.15,
+    outputPer1M: 0.6,
+  },
+  'gemini-2.0-flash': {
+    inputPer1M: 0.1,
+    outputPer1M: 0.4,
+  },
+  'deepseek-chat': {
+    inputPer1M: 0.27,
+    outputPer1M: 1.1,
+  },
+  'deepseek-reasoner': {
+    inputPer1M: 0.55,
+    outputPer1M: 2.19,
+  },
+  'llama-3.3-70b': {
+    inputPer1M: 0.59,
+    outputPer1M: 0.79,
   },
 });
 

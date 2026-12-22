@@ -34,3 +34,14 @@ export async function regenerateApiKeyRequest(workspaceId?: string): Promise<{
   }>('/api/v1/auth/regenerate-key', workspaceId ? { workspaceId } : {});
   return data;
 }
+
+export async function updateWorkspaceRequest(payload: {
+  workspaceId?: string;
+  name?: string;
+  upstreamBaseUrl?: string;
+}): Promise<{ workspace: import('./auth.types').PublicWorkspace }> {
+  const { data } = await api.patch<{
+    workspace: import('./auth.types').PublicWorkspace;
+  }>('/api/v1/auth/workspace', payload);
+  return data;
+}

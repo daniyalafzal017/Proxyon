@@ -8,9 +8,11 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   Loader2,
   RefreshCw,
+  Save,
   Terminal,
   Zap,
 } from 'lucide-react';
@@ -26,9 +28,13 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { regenerateApiKeyRequest } from '@/features/auth/auth.api';
+import {
+  regenerateApiKeyRequest,
+  updateWorkspaceRequest,
+} from '@/features/auth/auth.api';
 import { useAuth } from '@/features/auth/auth.context';
 import { api, API_BASE_URL, getApiErrorMessage } from '@/lib/api';
+import { matchProviderPreset, PROVIDER_PRESETS } from './providers';
 
 interface PingResult {
   ok: boolean;
@@ -72,9 +78,14 @@ function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }
 
 export function ConnectGatewayView() {
   const queryClient = useQueryClient();
-  const { activeWorkspace, lastCreatedApiKey } = useAuth();
+  const { activeWorkspace, lastCreatedApiKey, refreshMe } = useAuth();
+
   const [revealedKey, setRevealedKey] = React.useState<string | null>(lastCreatedApiKey);
   const [showPlainKey, setShowPlainKey] = React.useState<boolean>(Boolean(lastCreatedApiKey));
+  const [upstreamBaseUrl, setUpstreamBaseUrl] = React.useState(
+    activeWorkspace?.upstreamBaseUrl ?? 'https://api.openai.com/v1',
+  );
+  const [testModel, setTestModel] = React.useState('gpt-4o-mini');
   const [upstreamApiKey, setUpstreamApiKey] = React.useState('');
   const [pingResult, setPingResult] = React.useState<PingResult | null>(null);
 
@@ -85,9 +96,36 @@ export function ConnectGatewayView() {
     }
   }, [lastCreatedApiKey]);
 
+  React.useEffect(() => {
+    if (activeWorkspace?.upstreamBaseUrl) {
+      setUpstreamBaseUrl(activeWorkspace.upstreamBaseUrl);
+      const matched = matchProviderPreset(activeWorkspace.upstreamBaseUrl);
+      if (matched) {
+        setTestModel(matched.defaultModel);
+      }
+    }
+  }, [activeWorkspace?.upstreamBaseUrl]);
+
+  const activePreset = matchProviderPreset(upstreamBaseUrl);
   const gatewayId = activeWorkspace?.gatewayId ?? 'px_your_gateway_id';
   const liveBaseUrl = `${API_BASE_URL}/api/v1/gateway/${gatewayId}/v1`;
   const displayKeyForSnippet = revealedKey ?? 'proxyon_live_YOUR_WORKSPACE_KEY';
+  const envVarName = activePreset?.envVarName ?? 'LLM_API_KEY';
+
+  const saveProviderMutation = useMutation({
+    mutationFn: () =>
+      updateWorkspaceRequest({
+        workspaceId: activeWorkspace?.id,
+        upstreamBaseUrl: upstreamBaseUrl.trim(),
+      }),
+    onSuccess: async () => {
+      await refreshMe();
+      toast.success('Default upstream provider saved to workspace');
+    },
+    onError: (err) => {
+      toast.error(getApiErrorMessage(err, 'Failed to save upstream provider URL'));
+    },
+  });
 
   const regenerateMutation = useMutation({
     mutationFn: () => regenerateApiKeyRequest(activeWorkspace?.id),
@@ -111,11 +149,14 @@ export function ConnectGatewayView() {
       if (upstreamApiKey.trim()) {
         headers['x-upstream-api-key'] = upstreamApiKey.trim();
       }
+      if (upstreamBaseUrl.trim()) {
+        headers['x-upstream-base-url'] = upstreamBaseUrl.trim();
+      }
 
       const response = await api.post(
         `/api/v1/gateway/${gatewayId}/v1/chat/completions`,
         {
-          model: 'gpt-4o-mini',
+          model: testModel.trim() || 'gpt-4o-mini',
           messages: [
             {
               role: 'user',
@@ -138,7 +179,7 @@ export function ConnectGatewayView() {
         latencyMs,
         traceId,
         verdict,
-        message: 'Live upstream LLM responded through Proxyon and persisted trace.',
+        message: `Live ${activePreset?.name ?? 'upstream'} response received through Proxyon and persisted.`,
       };
     },
     onSuccess: async (result) => {
@@ -152,7 +193,7 @@ export function ConnectGatewayView() {
     onError: (err) => {
       const msg = getApiErrorMessage(
         err,
-        'Provide an upstream provider API key or configure Neon AI Gateway credits to test.',
+        'Paste any valid provider API key (OpenAI, OpenRouter, Gemini, Anthropic, Groq, etc.) to test.',
       );
       setPingResult({
         ok: false,
@@ -170,46 +211,47 @@ export function ConnectGatewayView() {
     () => ({
       node: `import OpenAI from "openai";
 
+// Works with OpenAI, OpenRouter, Gemini, Anthropic, Groq, DeepSeek, Ollama, or any OpenAI-compatible provider
 const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.${envVarName}, // Sent automatically as Authorization: Bearer
   baseURL: "${liveBaseUrl}",
   defaultHeaders: {
     "x-proxyon-api-key": "${displayKeyForSnippet}",
-    "x-upstream-api-key": process.env.OPENAI_API_KEY!,
+    "x-upstream-base-url": "${upstreamBaseUrl}",
   },
 });
 
 const completion = await client.chat.completions.create({
-  model: "gpt-4o-mini",
+  model: "${testModel}",
   messages: [{ role: "user", content: "Summarize Q4 latency metrics." }],
 });`,
       python: `import os
 from openai import OpenAI
 
 client = OpenAI(
-    api_key=os.environ["OPENAI_API_KEY"],
+    api_key=os.environ["${envVarName}"],
     base_url="${liveBaseUrl}",
     default_headers={
         "x-proxyon-api-key": "${displayKeyForSnippet}",
-        "x-upstream-api-key": os.environ["OPENAI_API_KEY"],
+        "x-upstream-base-url": "${upstreamBaseUrl}",
     },
 )
 
 response = client.chat.completions.create(
-    model="gpt-4o-mini",
+    model="${testModel}",
     messages=[{"role": "user", "content": "Summarize Q4 latency metrics."}],
 )
 print(response.choices[0].message.content)`,
       langchain: `import { ChatOpenAI } from "@langchain/openai";
 
 const llm = new ChatOpenAI({
-  model: "gpt-4o-mini",
-  apiKey: process.env.OPENAI_API_KEY,
+  model: "${testModel}",
+  apiKey: process.env.${envVarName},
   configuration: {
     baseURL: "${liveBaseUrl}",
     defaultHeaders: {
       "x-proxyon-api-key": "${displayKeyForSnippet}",
-      "x-upstream-api-key": process.env.OPENAI_API_KEY!,
+      "x-upstream-base-url": "${upstreamBaseUrl}",
     },
   },
 });
@@ -217,33 +259,103 @@ const llm = new ChatOpenAI({
 const res = await llm.invoke("Summarize recent support tickets.");`,
       curl: `curl -X POST "${liveBaseUrl}/chat/completions" \\
   -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $${envVarName}" \\
   -H "x-proxyon-api-key: ${displayKeyForSnippet}" \\
-  -H "x-upstream-api-key: $OPENAI_API_KEY" \\
+  -H "x-upstream-base-url: ${upstreamBaseUrl}" \\
   -H "x-session-id: prod-session-01" \\
   -d '{
-    "model": "gpt-4o-mini",
+    "model": "${testModel}",
     "messages": [
       { "role": "user", "content": "Hello Proxyon!" }
     ]
   }'`,
     }),
-    [liveBaseUrl, displayKeyForSnippet],
+    [liveBaseUrl, displayKeyForSnippet, upstreamBaseUrl, testModel, envVarName],
   );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
-            Connect Gateway
-          </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Route any OpenAI-compatible SDK through Proxyon with a 1-line baseURL change.
-          </p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
+          Connect Gateway
+        </h1>
+        <p className="mt-1 text-sm text-zinc-400">
+          Connect any provider — OpenAI, OpenRouter, Gemini, Anthropic, Groq, DeepSeek, Together,
+          or any custom OpenAI-compatible URL — with zero key limits.
+        </p>
       </div>
 
-      {/* Top Grid: Base URL + API Key */}
+      {/* Upstream Provider & Base URL Card */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-emerald-400" />
+                Upstream LLM Provider (Any Provider Supported)
+              </CardTitle>
+              <CardDescription className="mt-1">
+                Select a preset or paste any custom OpenAI-compatible base URL. You can also
+                override per request with <code className="font-mono text-zinc-300">x-upstream-base-url</code>.
+              </CardDescription>
+            </div>
+            <Badge variant="allow" className="font-mono text-[10px]">
+              {activePreset?.name ?? 'Custom Provider'}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {PROVIDER_PRESETS.map((preset) => {
+              const selected =
+                upstreamBaseUrl.trim().replace(/\/+$/, '').toLowerCase() ===
+                preset.baseUrl.toLowerCase();
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setUpstreamBaseUrl(preset.baseUrl);
+                    setTestModel(preset.defaultModel);
+                  }}
+                  className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+                    selected
+                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                      : 'border-[#27272A] bg-[#09090B] text-zinc-400 hover:border-zinc-600 hover:text-zinc-100'
+                  }`}
+                >
+                  {preset.name}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              value={upstreamBaseUrl}
+              onChange={(e) => setUpstreamBaseUrl(e.target.value)}
+              placeholder="https://openrouter.ai/api/v1"
+              className="flex-1 font-mono text-xs"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => saveProviderMutation.mutate()}
+              disabled={saveProviderMutation.isPending || !upstreamBaseUrl.trim()}
+              className="shrink-0"
+            >
+              {saveProviderMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              Save Default Provider
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Top Grid: Base URL + Live Test & API Key */}
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader>
@@ -251,7 +363,7 @@ const res = await llm.invoke("Summarize recent support tickets.");`,
               <div>
                 <CardTitle>Live Gateway Base URL</CardTitle>
                 <CardDescription className="mt-1">
-                  Drop-in OpenAI-compatible endpoint scoped to your workspace.
+                  Drop-in endpoint scoped to your workspace.
                 </CardDescription>
               </div>
               <Badge variant="allow" className="font-mono text-[10px]">
@@ -267,37 +379,43 @@ const res = await llm.invoke("Summarize recent support tickets.");`,
               <CopyButton value={liveBaseUrl} label="Copy URL" />
             </div>
 
-            <div className="rounded-xl border border-[#27272A] bg-[#09090B] p-4 space-y-3">
+            <div className="space-y-3 rounded-xl border border-[#27272A] bg-[#09090B] p-4">
               <p className="text-xs font-medium text-zinc-200">
-                Live Upstream Connectivity Test
+                Live Upstream Connectivity Test (Any Key &amp; Model)
               </p>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Input
+                  value={testModel}
+                  onChange={(e) => setTestModel(e.target.value)}
+                  placeholder="Model ID (e.g. openai/gpt-4o-mini)"
+                  className="font-mono text-xs"
+                />
                 <Input
                   type="password"
                   value={upstreamApiKey}
                   onChange={(e) => setUpstreamApiKey(e.target.value)}
-                  placeholder="Optional: paste OpenAI key (sk-...) for live ping"
+                  placeholder={activePreset?.keyPlaceholder ?? 'Any provider API key...'}
                   className="font-mono text-xs"
                 />
-                <Button
-                  type="button"
-                  onClick={() => testPingMutation.mutate()}
-                  disabled={testPingMutation.isPending || !activeWorkspace}
-                  className="shrink-0"
-                >
-                  {testPingMutation.isPending ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Testing...
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="h-4 w-4" />
-                      Test Connection
-                    </>
-                  )}
-                </Button>
               </div>
+              <Button
+                type="button"
+                onClick={() => testPingMutation.mutate()}
+                disabled={testPingMutation.isPending || !activeWorkspace}
+                className="w-full"
+              >
+                {testPingMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Testing live connection...
+                  </>
+                ) : (
+                  <>
+                    <Zap className="h-4 w-4" />
+                    Test Connection
+                  </>
+                )}
+              </Button>
 
               {pingResult && (
                 <div
@@ -391,17 +509,18 @@ const res = await llm.invoke("Summarize recent support tickets.");`,
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Terminal className="h-4 w-4 text-zinc-400" />
-            SDK Integration Snippets
+            SDK Integration Snippets ({activePreset?.name ?? 'Custom'})
           </CardTitle>
           <CardDescription>
-            Pre-configured with your gateway ID (<code className="font-mono text-zinc-300">{gatewayId}</code>).
+            Pre-configured for <code className="font-mono text-zinc-300">{gatewayId}</code>{' '}
+            routing to <code className="font-mono text-zinc-300">{upstreamBaseUrl}</code>.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="node">
             <TabsList className="h-auto flex-wrap">
-              <TabsTrigger value="node">OpenAI Node.js</TabsTrigger>
-              <TabsTrigger value="python">OpenAI Python</TabsTrigger>
+              <TabsTrigger value="node">Node.js SDK</TabsTrigger>
+              <TabsTrigger value="python">Python SDK</TabsTrigger>
               <TabsTrigger value="langchain">LangChain</TabsTrigger>
               <TabsTrigger value="curl">cURL</TabsTrigger>
             </TabsList>

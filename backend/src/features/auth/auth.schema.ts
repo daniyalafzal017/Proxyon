@@ -29,5 +29,21 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128),
 });
 
+export const updateWorkspaceSchema = z
+  .object({
+    workspaceId: z.string().uuid('workspaceId must be a valid UUID').optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    upstreamBaseUrl: z
+      .string()
+      .trim()
+      .url('upstreamBaseUrl must be a valid http(s) URL')
+      .refine((url) => /^https?:\/\//i.test(url), 'URL must start with http:// or https://')
+      .optional(),
+  })
+  .refine((data) => data.name !== undefined || data.upstreamBaseUrl !== undefined, {
+    message: 'Provide name or upstreamBaseUrl to update',
+  });
+
 export type SignupInput = z.infer<typeof signupSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>;

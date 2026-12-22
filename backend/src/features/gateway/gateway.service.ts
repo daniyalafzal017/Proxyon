@@ -23,6 +23,7 @@ export interface GatewayExecutionParams {
   gatewayId: string;
   rawInput: ChatCompletionRequest;
   upstreamApiKey?: string;
+  upstreamBaseUrl?: string;
   aegisApiKey?: string;
   sessionIdHeader?: string;
 }
@@ -135,21 +136,55 @@ function extractUsageTokens(
   };
 }
 
+function inferProviderBaseUrlFromKey(apiKey: string): string | null {
+  if (apiKey.startsWith('sk-or-v1-') || apiKey.startsWith('sk-or-')) {
+    return 'https://openrouter.ai/api/v1';
+  }
+  if (apiKey.startsWith('AIza')) {
+    return 'https://generativelanguage.googleapis.com/v1beta/openai';
+  }
+  if (apiKey.startsWith('sk-ant-')) {
+    return 'https://api.anthropic.com/v1';
+  }
+  if (apiKey.startsWith('gsk_')) {
+    return 'https://api.groq.com/openai/v1';
+  }
+  return null;
+}
+
 function resolveUpstreamTarget(
   workspaceUpstreamBaseUrl: string,
   headerUpstreamApiKey?: string,
+  headerUpstreamBaseUrl?: string,
 ): { baseUrl: string; apiKey: string } {
+  const normalizedWorkspaceUrl = workspaceUpstreamBaseUrl.replace(/\/+$/, '');
+  const isDefaultOpenAi = normalizedWorkspaceUrl === 'https://api.openai.com/v1';
+
   if (headerUpstreamApiKey) {
+    const baseUrl =
+      headerUpstreamBaseUrl?.replace(/\/+$/, '') ||
+      (isDefaultOpenAi ? inferProviderBaseUrlFromKey(headerUpstreamApiKey) : null) ||
+      normalizedWorkspaceUrl;
+
     return {
-      baseUrl: workspaceUpstreamBaseUrl,
+      baseUrl,
       apiKey: headerUpstreamApiKey,
     };
   }
 
   if (env.OPENAI_API_KEY) {
     return {
-      baseUrl: workspaceUpstreamBaseUrl,
+      baseUrl: headerUpstreamBaseUrl?.replace(/\/+$/, '') || normalizedWorkspaceUrl,
       apiKey: env.OPENAI_API_KEY,
+    };
+  }
+
+  if (env.GEMINI_API_KEY) {
+    return {
+      baseUrl:
+        headerUpstreamBaseUrl?.replace(/\/+$/, '') ||
+        'https://generativelanguage.googleapis.com/v1beta/openai',
+      apiKey: env.GEMINI_API_KEY,
     };
   }
 
@@ -161,7 +196,7 @@ function resolveUpstreamTarget(
   }
 
   throw AppError.badRequest(
-    'No upstream LLM API key provided. Pass your provider key in the x-upstream-api-key header or configure OPENAI_API_KEY / Neon AI Gateway credits.',
+    'No upstream LLM API key provided. Pass any provider key (OpenAI, OpenRouter, Gemini, Anthropic, Groq, etc.) via Authorization: Bearer or x-upstream-api-key.',
   );
 }
 
@@ -170,15 +205,29 @@ async function forwardToUpstream(
   upstreamApiKey: string,
   sanitizedInput: ChatCompletionRequest,
 ): Promise<Record<string, unknown>> {
-  const url = `${upstreamBaseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const cleanBase = upstreamBaseUrl.replace(/\/+$/, '');
+  const url = cleanBase.endsWith('/chat/completions')
+    ? cleanBase
+    : `${cleanBase}/chat/completions`;
   const { session_id: _ignoredSessionId, ...forwardPayload } = sanitizedInput;
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${upstreamApiKey}`,
+  };
+
+  if (cleanBase.includes('openrouter.ai')) {
+    headers['HTTP-Referer'] = 'https://proxyon.vercel.app';
+    headers['X-Title'] = 'Proxyon';
+  }
+
+  if (cleanBase.includes('api.anthropic.com')) {
+    headers['anthropic-version'] = '2023-06-01';
+  }
 
   const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${upstreamApiKey}`,
-    },
+    headers,
     body: JSON.stringify(forwardPayload),
   });
 
@@ -300,7 +349,11 @@ export async function processChatCompletion(
   }
 
   // 2. Forward sanitized request to live upstream LLM provider
-  const upstream = resolveUpstreamTarget(workspace.upstreamBaseUrl, params.upstreamApiKey);
+  const upstream = resolveUpstreamTarget(
+    workspace.upstreamBaseUrl,
+    params.upstreamApiKey,
+    params.upstreamBaseUrl,
+  );
   const llmResponse = await forwardToUpstream(
     upstream.baseUrl,
     upstream.apiKey,

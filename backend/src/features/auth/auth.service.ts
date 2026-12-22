@@ -12,7 +12,7 @@ import {
   verifyPassword,
 } from '../../shared/utils/crypto';
 import { signAccessToken } from './auth.middleware';
-import type { LoginInput, SignupInput } from './auth.schema';
+import type { LoginInput, SignupInput, UpdateWorkspaceInput } from './auth.schema';
 import type {
   LoginResponse,
   MeResponse,
@@ -208,4 +208,45 @@ export async function regenerateWorkspaceApiKey(
     gatewayId: workspace.gatewayId,
     apiKey: plainApiKey,
   };
+}
+
+export async function updateWorkspaceSettings(
+  userId: string,
+  input: UpdateWorkspaceInput,
+): Promise<{ workspace: PublicWorkspace }> {
+  const workspace = input.workspaceId
+    ? await db.query.workspaces.findFirst({
+        where: and(
+          eq(workspaces.id, input.workspaceId),
+          eq(workspaces.userId, userId),
+        ),
+      })
+    : await db.query.workspaces.findFirst({
+        where: eq(workspaces.userId, userId),
+        orderBy: [asc(workspaces.createdAt)],
+      });
+
+  if (!workspace) {
+    throw AppError.notFound('Workspace not found for authenticated user');
+  }
+
+  const patch: Partial<typeof workspaces.$inferInsert> = {};
+  if (input.name !== undefined) {
+    patch.name = input.name;
+  }
+  if (input.upstreamBaseUrl !== undefined) {
+    patch.upstreamBaseUrl = input.upstreamBaseUrl.replace(/\/+$/, '');
+  }
+
+  const [updated] = await db
+    .update(workspaces)
+    .set(patch)
+    .where(eq(workspaces.id, workspace.id))
+    .returning();
+
+  if (!updated) {
+    throw AppError.internal('Failed to update workspace settings');
+  }
+
+  return { workspace: toPublicWorkspace(updated) };
 }

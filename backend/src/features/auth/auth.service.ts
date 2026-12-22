@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../../config/db';
 import { env } from '../../config/env';
 import { policies, users, workspaces, type Policy, type Workspace } from '../../db/schema';
@@ -173,5 +173,39 @@ export async function getMe(userId: string): Promise<MeResponse> {
   return {
     user,
     workspaces: userWorkspaces,
+  };
+}
+
+export async function regenerateWorkspaceApiKey(
+  userId: string,
+  workspaceId?: string,
+): Promise<{ workspaceId: string; gatewayId: string; apiKey: string }> {
+  const workspace = workspaceId
+    ? await db.query.workspaces.findFirst({
+        where: and(eq(workspaces.id, workspaceId), eq(workspaces.userId, userId)),
+        columns: { id: true, gatewayId: true },
+      })
+    : await db.query.workspaces.findFirst({
+        where: eq(workspaces.userId, userId),
+        orderBy: [asc(workspaces.createdAt)],
+        columns: { id: true, gatewayId: true },
+      });
+
+  if (!workspace) {
+    throw AppError.notFound('Workspace not found for authenticated user');
+  }
+
+  const plainApiKey = generateApiKey();
+  const apiKeyHash = hashApiKey(plainApiKey);
+
+  await db
+    .update(workspaces)
+    .set({ apiKeyHash })
+    .where(eq(workspaces.id, workspace.id));
+
+  return {
+    workspaceId: workspace.id,
+    gatewayId: workspace.gatewayId,
+    apiKey: plainApiKey,
   };
 }

@@ -23,3 +23,17 @@ export async function meHandler(req: Request, res: Response): Promise<void> {
   const result = await authService.getMe(req.auth.userId);
   res.status(200).json(result);
 }
+
+export async function regenerateKeyHandler(req: Request, res: Response): Promise<void> {
+  if (!req.auth) {
+    throw AppError.unauthorized('Authentication required');
+  }
+
+  const workspaceId =
+    typeof req.body?.workspaceId === 'string' ? req.body.workspaceId : undefined;
+  const result = await authService.regenerateWorkspaceApiKey(
+    req.auth.userId,
+    workspaceId,
+  );
+  res.status(200).json(result);
+}

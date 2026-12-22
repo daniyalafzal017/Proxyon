@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "AegisTrace AI Gateway & Agent Observability Monorepo",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "workspaces": [
     "backend",
     "frontend"

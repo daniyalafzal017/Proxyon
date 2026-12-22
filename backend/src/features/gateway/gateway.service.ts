@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../../config/db';
+import { env } from '../../config/env';
 import { calculateCostUsd } from '../../config/pricing';
 import {
   traces,
@@ -16,7 +17,6 @@ import {
   evaluateInputGuardrails,
   evaluateToolCalls,
 } from '../guardrails/guardrails.service';
-import { buildMockChatCompletion, estimateTokenCount } from './gateway.mock';
 import type { ChatCompletionRequest } from './gateway.schema';
 
 export interface GatewayExecutionParams {
@@ -49,6 +49,11 @@ const DEFAULT_POLICY_FALLBACK: Pick<
   blockedTools: [],
   hitlTools: [],
 };
+
+function estimateTokenCount(value: unknown): number {
+  const text = typeof value === 'string' ? value : JSON.stringify(value ?? '');
+  return Math.max(1, Math.ceil(text.length / 4));
+}
 
 function extractToolCallsFromResponse(output: Record<string, unknown>): TraceToolCall[] {
   const choices = output.choices;
@@ -128,6 +133,36 @@ function extractUsageTokens(
     promptTokens: estimateTokenCount(sanitizedInput.messages),
     completionTokens: estimateTokenCount(output.choices ?? output),
   };
+}
+
+function resolveUpstreamTarget(
+  workspaceUpstreamBaseUrl: string,
+  headerUpstreamApiKey?: string,
+): { baseUrl: string; apiKey: string } {
+  if (headerUpstreamApiKey) {
+    return {
+      baseUrl: workspaceUpstreamBaseUrl,
+      apiKey: headerUpstreamApiKey,
+    };
+  }
+
+  if (env.OPENAI_API_KEY) {
+    return {
+      baseUrl: workspaceUpstreamBaseUrl,
+      apiKey: env.OPENAI_API_KEY,
+    };
+  }
+
+  if (env.NEON_AI_GATEWAY_BASE_URL && env.NEON_AI_GATEWAY_TOKEN) {
+    return {
+      baseUrl: `${env.NEON_AI_GATEWAY_BASE_URL.replace(/\/+$/, '')}/v1`,
+      apiKey: env.NEON_AI_GATEWAY_TOKEN,
+    };
+  }
+
+  throw AppError.badRequest(
+    'No upstream LLM API key provided. Pass your provider key in the x-upstream-api-key header or configure OPENAI_API_KEY / Neon AI Gateway credits.',
+  );
 }
 
 async function forwardToUpstream(
@@ -264,14 +299,13 @@ export async function processChatCompletion(
     };
   }
 
-  // 2. Forward to upstream LLM or generate realistic mock response
-  const llmResponse: Record<string, unknown> = params.upstreamApiKey
-    ? await forwardToUpstream(
-        workspace.upstreamBaseUrl,
-        params.upstreamApiKey,
-        sanitizedInput,
-      )
-    : (buildMockChatCompletion(sanitizedInput) as unknown as Record<string, unknown>);
+  // 2. Forward sanitized request to live upstream LLM provider
+  const upstream = resolveUpstreamTarget(workspace.upstreamBaseUrl, params.upstreamApiKey);
+  const llmResponse = await forwardToUpstream(
+    upstream.baseUrl,
+    upstream.apiKey,
+    sanitizedInput,
+  );
 
   // 3. Output & tool-call guardrails
   const extractedToolCalls = extractToolCallsFromResponse(llmResponse);

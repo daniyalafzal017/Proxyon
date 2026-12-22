@@ -3,7 +3,6 @@ import type {
   AnalyzeTraceResponse,
   OverviewMetricsResponse,
   PaginatedTracesResponse,
-  SimulatorRunResponse,
   TraceDetailResponse,
   TraceFilterParams,
 } from './traces.types';
@@ -28,11 +27,6 @@ export async function fetchTraces(
 
 export async function fetchTraceDetail(traceId: string): Promise<TraceDetailResponse> {
   const { data } = await api.get<TraceDetailResponse>(`/api/v1/traces/${traceId}`);
-  return data;
-}
-
-export async function runTrafficSimulator(): Promise<SimulatorRunResponse> {
-  const { data } = await api.post<SimulatorRunResponse>('/api/v1/simulator/run', {});
   return data;
 }
 

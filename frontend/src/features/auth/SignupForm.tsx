@@ -3,18 +3,10 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Shield, Loader2 } from 'lucide-react';
+import { KeyRound, Loader2, Shield, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { getApiErrorMessage } from '@/lib/api';
 import { useAuth } from './auth.context';
@@ -65,29 +57,70 @@ export function SignupForm() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#09090B] px-4 py-12">
-      <div className="mb-8 flex items-center gap-2.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#27272A] bg-[#111113]">
-          <Shield className="h-5 w-5 text-emerald-400" />
+    <div className="grid min-h-screen w-full bg-[#09090B] lg:grid-cols-2">
+      {/* Left Brand & Onboarding Panel */}
+      <div className="relative hidden flex-col justify-between overflow-hidden border-r border-[#27272A] bg-[#0C0C0E] p-12 lg:flex">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_20%_15%,rgba(16,185,129,0.14),transparent_65%)]" />
+
+        <div className="relative flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10">
+            <Shield className="h-5 w-5 text-emerald-400" />
+          </div>
+          <div>
+            <p className="text-base font-semibold tracking-tight text-zinc-50">AegisTrace</p>
+            <p className="font-mono text-[11px] text-zinc-500">AI Gateway &amp; Guardrails</p>
+          </div>
         </div>
-        <div>
-          <p className="text-base font-semibold tracking-tight text-zinc-50">AegisTrace</p>
-          <p className="font-mono text-[11px] text-zinc-500">AI Gateway & Guardrails</p>
+
+        <div className="relative max-w-lg space-y-6">
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-zinc-50">
+            Provision your dedicated AI Gateway in seconds.
+          </h1>
+          <p className="text-sm leading-relaxed text-zinc-400">
+            Creating a workspace automatically generates a unique gateway endpoint, a SHA-256
+            hashed proxy API key, and active PII/injection guardrails.
+          </p>
+
+          <div className="rounded-xl border border-[#27272A] bg-[#111113]/90 p-4 font-mono text-xs text-zinc-300">
+            <p className="mb-2 text-[10px] uppercase tracking-wider text-zinc-500">
+              1-line SDK integration
+            </p>
+            <pre className="overflow-x-auto leading-relaxed text-emerald-300">
+{`const openai = new OpenAI({
+  baseURL: "https://api.aegistrace/v1/gateway/ag_...",
+});`}
+            </pre>
+          </div>
+        </div>
+
+        <div className="relative flex items-center gap-2 font-mono text-xs text-zinc-500">
+          <KeyRound className="h-3.5 w-3.5 text-emerald-400" />
+          Zero plaintext API keys stored at rest
         </div>
       </div>
 
-      <Card className="w-full max-w-md border-[#27272A] bg-[#111113]">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-lg">Create your AegisTrace workspace</CardTitle>
-          <CardDescription>
-            Automatically provisions a dedicated Gateway URL, API key, and guardrail policy.
-          </CardDescription>
-        </CardHeader>
+      {/* Right Signup Form */}
+      <div className="flex flex-col items-center justify-center px-6 py-12 lg:px-16">
+        <div className="w-full max-w-md space-y-8">
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/10">
+              <Shield className="h-5 w-5 text-emerald-400" />
+            </div>
+            <span className="text-base font-semibold text-zinc-50">AegisTrace</span>
+          </div>
 
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight text-zinc-50">
+              Create your workspace
+            </h2>
+            <p className="mt-1.5 text-sm text-zinc-400">
+              Get your live Gateway URL, API key, and guardrail policy immediately.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
             {error && (
-              <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
                 {error}
               </div>
             )}
@@ -102,6 +135,7 @@ export function SignupForm() {
                 placeholder="Production Gateway"
                 value={workspaceName}
                 onChange={(e) => setWorkspaceName(e.target.value)}
+                className="h-10"
                 required
               />
             </div>
@@ -117,6 +151,7 @@ export function SignupForm() {
                 placeholder="you@company.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                className="h-10"
                 required
               />
             </div>
@@ -132,32 +167,34 @@ export function SignupForm() {
                 placeholder="At least 8 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                className="h-10"
                 required
               />
             </div>
-          </CardContent>
 
-          <CardFooter className="flex flex-col gap-3">
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Provisioning workspace...
                 </>
               ) : (
-                'Create workspace'
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Create workspace
+                </>
               )}
             </Button>
+          </form>
 
-            <p className="text-center text-xs text-zinc-400">
-              Already have an account?{' '}
-              <Link href="/login" className="font-medium text-zinc-100 hover:underline">
-                Sign in
-              </Link>
-            </p>
-          </CardFooter>
-        </form>
-      </Card>
+          <p className="text-center text-xs text-zinc-400">
+            Already have a workspace?{' '}
+            <Link href="/login" className="font-medium text-emerald-400 hover:underline">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

@@ -9,7 +9,6 @@ import { healthRouter } from './features/health/health.routes';
 import { neonRouter } from './features/neon/neon.routes';
 import { policiesRouter } from './features/policies/policies.routes';
 import { realtimeRouter } from './features/realtime/realtime.routes';
-import { simulatorRouter } from './features/simulator/simulator.routes';
 import { storageRouter } from './features/storage/storage.routes';
 import { overviewRouter, tracesRouter } from './features/traces/traces.routes';
 import { errorHandler } from './shared/middleware/error-handler';
@@ -33,7 +32,6 @@ export function createApp(): Express {
   app.use('/api/v1/policies', policiesRouter);
   app.use('/api/v1/traces', tracesRouter);
   app.use('/api/v1/overview', overviewRouter);
-  app.use('/api/v1/simulator', simulatorRouter);
   app.use('/api/v1/advisor', advisorRouter);
   app.use('/api/v1/storage', storageRouter);
   app.use('/api/v1/realtime', realtimeRouter);

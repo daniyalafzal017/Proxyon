@@ -24,6 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { regenerateApiKeyRequest } from '@/features/auth/auth.api';
 import { useAuth } from '@/features/auth/auth.context';
@@ -74,6 +75,7 @@ export function ConnectGatewayView() {
   const { activeWorkspace, lastCreatedApiKey } = useAuth();
   const [revealedKey, setRevealedKey] = React.useState<string | null>(lastCreatedApiKey);
   const [showPlainKey, setShowPlainKey] = React.useState<boolean>(Boolean(lastCreatedApiKey));
+  const [upstreamApiKey, setUpstreamApiKey] = React.useState('');
   const [pingResult, setPingResult] = React.useState<PingResult | null>(null);
 
   React.useEffect(() => {
@@ -106,6 +108,9 @@ export function ConnectGatewayView() {
       if (revealedKey) {
         headers['x-aegis-api-key'] = revealedKey;
       }
+      if (upstreamApiKey.trim()) {
+        headers['x-upstream-api-key'] = upstreamApiKey.trim();
+      }
 
       const response = await api.post(
         `/api/v1/gateway/${gatewayId}/v1/chat/completions`,
@@ -114,9 +119,10 @@ export function ConnectGatewayView() {
           messages: [
             {
               role: 'user',
-              content: 'Ping connectivity check from AegisTrace Connect Gateway.',
+              content: 'Reply with OK to confirm live AegisTrace gateway connectivity.',
             },
           ],
+          max_tokens: 16,
           session_id: 'connect-gateway-ping',
         },
         { headers },
@@ -132,22 +138,25 @@ export function ConnectGatewayView() {
         latencyMs,
         traceId,
         verdict,
-        message: 'Gateway responded and persisted trace successfully.',
+        message: 'Live upstream LLM responded through AegisTrace and persisted trace.',
       };
     },
     onSuccess: async (result) => {
       setPingResult(result);
-      toast.success(`Gateway ping succeeded in ${result.latencyMs}ms`);
+      toast.success(`Live gateway connection succeeded in ${result.latencyMs}ms`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['traces'] }),
         queryClient.invalidateQueries({ queryKey: ['overview-metrics'] }),
       ]);
     },
     onError: (err) => {
-      const msg = getApiErrorMessage(err, 'Gateway ping failed');
+      const msg = getApiErrorMessage(
+        err,
+        'Provide an upstream provider API key or configure Neon AI Gateway credits to test.',
+      );
       setPingResult({
         ok: false,
-        status: 500,
+        status: 400,
         latencyMs: 0,
         traceId: null,
         verdict: null,
@@ -162,11 +171,11 @@ export function ConnectGatewayView() {
       node: `import OpenAI from "openai";
 
 const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY, // optional for mock mode
+  apiKey: process.env.OPENAI_API_KEY,
   baseURL: "${liveBaseUrl}",
   defaultHeaders: {
     "x-aegis-api-key": "${displayKeyForSnippet}",
-    "x-upstream-api-key": process.env.OPENAI_API_KEY ?? "",
+    "x-upstream-api-key": process.env.OPENAI_API_KEY!,
   },
 });
 
@@ -178,11 +187,11 @@ const completion = await client.chat.completions.create({
 from openai import OpenAI
 
 client = OpenAI(
-    api_key=os.environ.get("OPENAI_API_KEY", "demo"),
+    api_key=os.environ["OPENAI_API_KEY"],
     base_url="${liveBaseUrl}",
     default_headers={
         "x-aegis-api-key": "${displayKeyForSnippet}",
-        "x-upstream-api-key": os.environ.get("OPENAI_API_KEY", ""),
+        "x-upstream-api-key": os.environ["OPENAI_API_KEY"],
     },
 )
 
@@ -195,21 +204,22 @@ print(response.choices[0].message.content)`,
 
 const llm = new ChatOpenAI({
   model: "gpt-4o-mini",
-  apiKey: process.env.OPENAI_API_KEY ?? "demo",
+  apiKey: process.env.OPENAI_API_KEY,
   configuration: {
     baseURL: "${liveBaseUrl}",
     defaultHeaders: {
       "x-aegis-api-key": "${displayKeyForSnippet}",
-      "x-upstream-api-key": process.env.OPENAI_API_KEY ?? "",
+      "x-upstream-api-key": process.env.OPENAI_API_KEY!,
     },
   },
 });
 
-const res = await llm.invoke("Check guardrail connectivity.");`,
+const res = await llm.invoke("Summarize recent support tickets.");`,
       curl: `curl -X POST "${liveBaseUrl}/chat/completions" \\
   -H "Content-Type: application/json" \\
   -H "x-aegis-api-key: ${displayKeyForSnippet}" \\
-  -H "x-session-id: demo-session-01" \\
+  -H "x-upstream-api-key: $OPENAI_API_KEY" \\
+  -H "x-session-id: prod-session-01" \\
   -d '{
     "model": "gpt-4o-mini",
     "messages": [
@@ -224,152 +234,157 @@ const res = await llm.invoke("Check guardrail connectivity.");`,
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
             Connect Gateway
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Route any OpenAI-compatible SDK through your AegisTrace gateway in one line.
+            Route any OpenAI-compatible SDK through AegisTrace with a 1-line baseURL change.
           </p>
         </div>
-
-        <Button
-          type="button"
-          onClick={() => testPingMutation.mutate()}
-          disabled={testPingMutation.isPending || !activeWorkspace}
-          className="w-full sm:w-auto"
-        >
-          {testPingMutation.isPending ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Testing gateway...
-            </>
-          ) : (
-            <>
-              <Zap className="h-4 w-4" />
-              Test Connection
-            </>
-          )}
-        </Button>
       </div>
 
-      {/* Live Ping Result Banner */}
-      {pingResult && (
-        <div
-          className={`flex flex-col gap-2 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
-            pingResult.ok
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
-              : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <div>
-              <p className="text-sm font-medium">{pingResult.message}</p>
-              {pingResult.traceId && (
-                <p className="mt-0.5 font-mono text-xs opacity-80">
-                  Trace ID: {pingResult.traceId}
-                </p>
-              )}
+      {/* Top Grid: Base URL + API Key */}
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle>Live Gateway Base URL</CardTitle>
+                <CardDescription className="mt-1">
+                  Drop-in OpenAI-compatible endpoint scoped to your workspace.
+                </CardDescription>
+              </div>
+              <Badge variant="allow" className="font-mono text-[10px]">
+                ACTIVE
+              </Badge>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 font-mono text-xs">
-            <Badge variant={pingResult.ok ? 'allow' : 'block'}>
-              HTTP {pingResult.status}
-            </Badge>
-            {pingResult.ok && (
-              <span className="rounded border border-emerald-500/30 bg-[#09090B]/60 px-2 py-0.5">
-                {pingResult.latencyMs}ms
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Live Base URL Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <CardTitle>Live Gateway Base URL</CardTitle>
-              <CardDescription className="mt-1">
-                Replace your SDK&apos;s default OpenAI base URL with this workspace endpoint.
-              </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex-1 overflow-x-auto rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 font-mono text-xs text-emerald-300">
+                {liveBaseUrl}
+              </div>
+              <CopyButton value={liveBaseUrl} label="Copy URL" />
             </div>
-            <Badge variant="allow" className="font-mono text-[10px]">
-              ACTIVE
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="flex-1 overflow-x-auto rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 font-mono text-xs text-emerald-300">
-              {liveBaseUrl}
-            </div>
-            <CopyButton value={liveBaseUrl} label="Copy URL" />
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Proxy API Key Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-zinc-400" />
-            Workspace Proxy API Key
-          </CardTitle>
-          <CardDescription>
-            Keys are hashed with SHA-256 at rest. Regenerating invalidates the previous key
-            immediately.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="flex flex-1 items-center justify-between overflow-x-auto rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 font-mono text-xs text-zinc-200">
-              <span className="truncate">
-                {revealedKey && showPlainKey
-                  ? revealedKey
-                  : 'aegis_live_••••••••••••••••••••••••••••••••••••••••'}
-              </span>
-              {revealedKey && (
-                <button
+            <div className="rounded-xl border border-[#27272A] bg-[#09090B] p-4 space-y-3">
+              <p className="text-xs font-medium text-zinc-200">
+                Live Upstream Connectivity Test
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  type="password"
+                  value={upstreamApiKey}
+                  onChange={(e) => setUpstreamApiKey(e.target.value)}
+                  placeholder="Optional: paste OpenAI key (sk-...) for live ping"
+                  className="font-mono text-xs"
+                />
+                <Button
                   type="button"
-                  onClick={() => setShowPlainKey((prev) => !prev)}
-                  className="ml-2 text-zinc-400 hover:text-zinc-100"
-                  aria-label="Toggle API key visibility"
+                  onClick={() => testPingMutation.mutate()}
+                  disabled={testPingMutation.isPending || !activeWorkspace}
+                  className="shrink-0"
                 >
-                  {showPlainKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
+                  {testPingMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Testing...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="h-4 w-4" />
+                      Test Connection
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {pingResult && (
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    pingResult.ok
+                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                      : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>{pingResult.message}</span>
+                  </div>
+                  <div className="flex items-center gap-2 font-mono">
+                    <Badge variant={pingResult.ok ? 'allow' : 'block'}>
+                      HTTP {pingResult.status}
+                    </Badge>
+                    {pingResult.ok && <span>{pingResult.latencyMs}ms</span>}
+                  </div>
+                </div>
               )}
             </div>
+          </CardContent>
+        </Card>
 
-            <div className="flex items-center gap-2">
-              {revealedKey && <CopyButton value={revealedKey} label="Copy Key" />}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => regenerateMutation.mutate()}
-                disabled={regenerateMutation.isPending}
-              >
-                {regenerateMutation.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-zinc-400" />
+              Workspace Proxy API Key
+            </CardTitle>
+            <CardDescription>
+              Hashed with SHA-256 at rest. Regenerating invalidates the previous key immediately.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex flex-1 items-center justify-between overflow-x-auto rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 font-mono text-xs text-zinc-200">
+                <span className="truncate">
+                  {revealedKey && showPlainKey
+                    ? revealedKey
+                    : 'aegis_live_••••••••••••••••••••••••••••••••••••••••'}
+                </span>
+                {revealedKey && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPlainKey((prev) => !prev)}
+                    className="ml-2 text-zinc-400 hover:text-zinc-100"
+                    aria-label="Toggle API key visibility"
+                  >
+                    {showPlainKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 )}
-                Regenerate Key
-              </Button>
-            </div>
-          </div>
+              </div>
 
-          {revealedKey && (
-            <p className="text-xs text-amber-400">
-              Store this key securely now — once you leave or refresh, only its hash is kept on
-              the server.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+              <div className="flex items-center gap-2">
+                {revealedKey && <CopyButton value={revealedKey} label="Copy Key" />}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => regenerateMutation.mutate()}
+                  disabled={regenerateMutation.isPending}
+                >
+                  {regenerateMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  Regenerate
+                </Button>
+              </div>
+            </div>
+
+            {revealedKey ? (
+              <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                Copy this key now — once you leave or refresh, only its SHA-256 hash is kept on
+                the server.
+              </p>
+            ) : (
+              <p className="text-xs text-zinc-500">
+                Need a fresh key? Click <strong>Regenerate</strong> to rotate credentials safely.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       {/* SDK Code Snippets */}
       <Card>
@@ -379,14 +394,12 @@ const res = await llm.invoke("Check guardrail connectivity.");`,
             SDK Integration Snippets
           </CardTitle>
           <CardDescription>
-            Pre-configured with your gateway ID ({gatewayId}). Omit{' '}
-            <code className="font-mono text-zinc-300">x-upstream-api-key</code> to test in free
-            mock mode.
+            Pre-configured with your gateway ID (<code className="font-mono text-zinc-300">{gatewayId}</code>).
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="node">
-            <TabsList className="flex-wrap h-auto">
+            <TabsList className="h-auto flex-wrap">
               <TabsTrigger value="node">OpenAI Node.js</TabsTrigger>
               <TabsTrigger value="python">OpenAI Python</TabsTrigger>
               <TabsTrigger value="langchain">LangChain</TabsTrigger>
@@ -395,7 +408,7 @@ const res = await llm.invoke("Check guardrail connectivity.");`,
 
             {(['node', 'python', 'langchain', 'curl'] as const).map((tab) => (
               <TabsContent key={tab} value={tab}>
-                <div className="relative rounded-lg border border-[#27272A] bg-[#09090B]">
+                <div className="relative rounded-xl border border-[#27272A] bg-[#09090B]">
                   <div className="flex items-center justify-end border-b border-[#27272A] px-3 py-2">
                     <CopyButton value={snippets[tab]} label="Copy snippet" />
                   </div>

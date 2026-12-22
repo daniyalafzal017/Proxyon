@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
@@ -10,9 +10,10 @@ import {
   Clock,
   Coins,
   Cpu,
-  Loader2,
+  FlaskConical,
+  Plug,
+  RefreshCw,
   ShieldAlert,
-  Sparkles,
 } from 'lucide-react';
 import {
   Area,
@@ -26,7 +27,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -37,12 +37,7 @@ import {
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VerdictBadge } from '@/components/ui/verdict-badge';
-import {
-  fetchOverviewMetrics,
-  fetchTraces,
-  runTrafficSimulator,
-} from '@/features/traces/traces.api';
-import { getApiErrorMessage } from '@/lib/api';
+import { fetchOverviewMetrics, fetchTraces } from '@/features/traces/traces.api';
 
 function formatCurrency(usd: number): string {
   if (usd === 0) return '$0.00';
@@ -58,8 +53,6 @@ function formatShortTime(iso: string): string {
 }
 
 export function OverviewDashboard() {
-  const queryClient = useQueryClient();
-
   const metricsQuery = useQuery({
     queryKey: ['overview-metrics'],
     queryFn: () => fetchOverviewMetrics(14),
@@ -68,23 +61,6 @@ export function OverviewDashboard() {
   const alertsQuery = useQuery({
     queryKey: ['flagged-alerts'],
     queryFn: () => fetchTraces({ minRisk: 0.25, limit: 6 }),
-  });
-
-  const simulatorMutation = useMutation({
-    mutationFn: runTrafficSimulator,
-    onSuccess: async (res) => {
-      toast.success(
-        `Simulated ${res.insertedCount} agent traces (${res.summary.block} blocked, ${res.summary.redacted} redacted)`,
-      );
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['overview-metrics'] }),
-        queryClient.invalidateQueries({ queryKey: ['flagged-alerts'] }),
-        queryClient.invalidateQueries({ queryKey: ['traces'] }),
-      ]);
-    },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, 'Failed to run traffic simulator'));
-    },
   });
 
   const metrics = metricsQuery.data;
@@ -115,41 +91,46 @@ export function OverviewDashboard() {
     ];
   }, [metrics, loopCount]);
 
+  const isRefreshing = metricsQuery.isFetching || alertsQuery.isFetching;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
             Overview
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Real-time LLM gateway telemetry, guardrail verdicts, and token spend.
+            Live telemetry, guardrail verdicts, and token spend across your gateway.
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => simulatorMutation.mutate()}
-          disabled={simulatorMutation.isPending}
-          className="w-full sm:w-auto"
-        >
-          {simulatorMutation.isPending ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Simulating traffic...
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4" />
-              Simulate Agent Traffic
-            </>
-          )}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void metricsQuery.refetch();
+              void alertsQuery.refetch();
+            }}
+            disabled={isRefreshing}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/dashboard/connect">
+              <Plug className="h-3.5 w-3.5" />
+              Connect Gateway
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* 5 KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {metricsQuery.isLoading ? (
           Array.from({ length: 5 }).map((_, i) => (
             <Card key={i}>
@@ -157,7 +138,7 @@ export function OverviewDashboard() {
                 <Skeleton className="h-3.5 w-24" />
               </CardHeader>
               <CardContent>
-                <Skeleton className="h-7 w-28" />
+                <Skeleton className="h-8 w-28" />
                 <Skeleton className="mt-2 h-3 w-20" />
               </CardContent>
             </Card>
@@ -167,13 +148,15 @@ export function OverviewDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                 <CardDescription>Total Requests</CardDescription>
-                <Activity className="h-4 w-4 text-zinc-500" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/90">
+                  <Activity className="h-4 w-4 text-zinc-300" />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="font-mono text-2xl font-semibold text-zinc-50">
+                <div className="font-mono text-3xl font-semibold tracking-tight text-zinc-50">
                   {(kpis?.totalRequests ?? 0).toLocaleString()}
                 </div>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1.5 text-xs text-zinc-500">
                   Last {metrics?.windowDays ?? 14} days
                 </p>
               </CardContent>
@@ -182,27 +165,31 @@ export function OverviewDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                 <CardDescription>Total Spend</CardDescription>
-                <Coins className="h-4 w-4 text-emerald-400" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10">
+                  <Coins className="h-4 w-4 text-emerald-400" />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="font-mono text-2xl font-semibold text-zinc-50">
+                <div className="font-mono text-3xl font-semibold tracking-tight text-zinc-50">
                   {formatCurrency(kpis?.totalCostUsd ?? 0)}
                 </div>
-                <p className="mt-1 text-xs text-zinc-500">Estimated USD</p>
+                <p className="mt-1.5 text-xs text-zinc-500">Calculated USD</p>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                 <CardDescription>Total Tokens</CardDescription>
-                <Cpu className="h-4 w-4 text-zinc-500" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-500/20 bg-violet-500/10">
+                  <Cpu className="h-4 w-4 text-violet-400" />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="font-mono text-2xl font-semibold text-zinc-50">
+                <div className="font-mono text-3xl font-semibold tracking-tight text-zinc-50">
                   {(kpis?.totalTokens ?? 0).toLocaleString()}
                 </div>
-                <p className="mt-1 font-mono text-[11px] text-zinc-500">
-                  {(kpis?.totalPromptTokens ?? 0).toLocaleString()} in /{' '}
+                <p className="mt-1.5 font-mono text-[11px] text-zinc-500">
+                  {(kpis?.totalPromptTokens ?? 0).toLocaleString()} in ·{' '}
                   {(kpis?.totalCompletionTokens ?? 0).toLocaleString()} out
                 </p>
               </CardContent>
@@ -211,13 +198,15 @@ export function OverviewDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                 <CardDescription>Risks Blocked</CardDescription>
-                <ShieldAlert className="h-4 w-4 text-rose-400" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/20 bg-rose-500/10">
+                  <ShieldAlert className="h-4 w-4 text-rose-400" />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="font-mono text-2xl font-semibold text-rose-400">
+                <div className="font-mono text-3xl font-semibold tracking-tight text-rose-400">
                   {(kpis?.blockedRequests ?? 0).toLocaleString()}
                 </div>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1.5 text-xs text-zinc-500">
                   {kpis?.blockRatePercent ?? 0}% block rate · {kpis?.redactedRequests ?? 0}{' '}
                   redacted
                 </p>
@@ -227,14 +216,16 @@ export function OverviewDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                 <CardDescription>Avg Latency</CardDescription>
-                <Clock className="h-4 w-4 text-zinc-500" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10">
+                  <Clock className="h-4 w-4 text-amber-400" />
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="font-mono text-2xl font-semibold text-zinc-50">
+                <div className="font-mono text-3xl font-semibold tracking-tight text-zinc-50">
                   {(kpis?.avgLatencyMs ?? 0).toLocaleString()}
                   <span className="ml-1 text-sm font-normal text-zinc-400">ms</span>
                 </div>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1.5 text-xs text-zinc-500">
                   Avg risk score {kpis?.avgRiskScore?.toFixed(2) ?? '0.00'}
                 </p>
               </CardContent>
@@ -244,35 +235,39 @@ export function OverviewDashboard() {
       </div>
 
       {/* Charts Row */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-5 xl:grid-cols-3">
         {/* Daily Cost & Token AreaChart */}
-        <Card className="lg:col-span-2">
+        <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle>Daily Cost & Token Consumption</CardTitle>
             <CardDescription>
-              Token volume and USD spend across proxied LLM calls
+              Token volume and USD spend across live proxied LLM calls
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent className="h-80">
             {metricsQuery.isLoading ? (
               <Skeleton className="h-full w-full" />
             ) : !metrics || metrics.dailyTrend.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-[#27272A] p-4 text-center">
-                <p className="text-sm text-zinc-400">No traffic recorded yet.</p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  Run the simulator to populate live charts and security alerts.
+              <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-[#27272A] bg-[#09090B]/50 p-6 text-center">
+                <p className="text-sm font-medium text-zinc-200">No gateway traffic yet</p>
+                <p className="mt-1 max-w-md text-xs text-zinc-500">
+                  Point your OpenAI, Python, or LangChain client to your workspace gateway URL
+                  to stream live metrics here.
                 </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="mt-3"
-                  onClick={() => simulatorMutation.mutate()}
-                  disabled={simulatorMutation.isPending}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Run Traffic Simulator
-                </Button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  <Button asChild size="sm">
+                    <Link href="/dashboard/connect">
+                      <Plug className="h-3.5 w-3.5" />
+                      Connect SDK
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/dashboard/red-team">
+                      <FlaskConical className="h-3.5 w-3.5" />
+                      Open Red-Team Sandbox
+                    </Link>
+                  </Button>
+                </div>
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
@@ -321,7 +316,7 @@ export function OverviewDashboard() {
                     contentStyle={{
                       backgroundColor: '#111113',
                       border: '1px solid #27272A',
-                      borderRadius: '8px',
+                      borderRadius: '10px',
                       fontSize: '12px',
                       color: '#fafafa',
                     }}
@@ -358,12 +353,12 @@ export function OverviewDashboard() {
               Guardrail decisions across allow, redact, block, and loops
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent className="h-80">
             {metricsQuery.isLoading ? (
               <Skeleton className="h-full w-full" />
             ) : !metrics || metrics.kpis.totalRequests === 0 ? (
-              <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-[#27272A] text-xs text-zinc-500">
-                No verdicts yet
+              <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#27272A] bg-[#09090B]/50 text-xs text-zinc-500">
+                Waiting for first proxied request
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
@@ -395,12 +390,12 @@ export function OverviewDashboard() {
                     contentStyle={{
                       backgroundColor: '#111113',
                       border: '1px solid #27272A',
-                      borderRadius: '8px',
+                      borderRadius: '10px',
                       fontSize: '12px',
                       color: '#fafafa',
                     }}
                   />
-                  <Bar dataKey="count" name="Traces" radius={[0, 6, 6, 0]} barSize={24}>
+                  <Bar dataKey="count" name="Traces" radius={[0, 6, 6, 0]} barSize={26}>
                     {verdictChartData.map((entry) => (
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
@@ -439,9 +434,12 @@ export function OverviewDashboard() {
               <Skeleton className="h-12 w-full" />
             </div>
           ) : !alertsQuery.data || alertsQuery.data.data.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-[#27272A] p-6 text-center text-xs text-zinc-500">
-              No flagged alerts yet. Run the traffic simulator to generate realistic security
-              incidents.
+            <div className="rounded-xl border border-dashed border-[#27272A] bg-[#09090B]/50 p-8 text-center">
+              <p className="text-sm font-medium text-zinc-300">No flagged alerts</p>
+              <p className="mt-1 text-xs text-zinc-500">
+                When AegisTrace blocks a prompt injection, redacts PII, or halts a dangerous tool
+                call, it will appear here in real time.
+              </p>
             </div>
           ) : (
             <div className="divide-y divide-[#27272A]/70">
@@ -451,7 +449,7 @@ export function OverviewDashboard() {
                   <Link
                     key={trace.id}
                     href={`/dashboard/traces?traceId=${trace.id}`}
-                    className="flex flex-col gap-2 py-3 transition-colors hover:bg-zinc-900/50 sm:flex-row sm:items-center sm:justify-between sm:px-2 sm:rounded-md"
+                    className="flex flex-col gap-2 py-3.5 transition-colors hover:bg-zinc-900/60 sm:flex-row sm:items-center sm:justify-between sm:rounded-lg sm:px-3"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <VerdictBadge

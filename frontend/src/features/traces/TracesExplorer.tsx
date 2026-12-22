@@ -1,10 +1,10 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
-import { toast } from 'sonner';
+import { useQuery } from '@tanstack/react-query';
+import { FlaskConical, Plug, RefreshCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -18,15 +18,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { VerdictBadge } from '@/components/ui/verdict-badge';
-import { getApiErrorMessage } from '@/lib/api';
 import { TraceDetailSheet } from './TraceDetailSheet';
-import { fetchTraces, runTrafficSimulator } from './traces.api';
+import { fetchTraces } from './traces.api';
 import type { TraceRecord, TraceVerdict } from './traces.types';
 
 const PAGE_SIZE = 20;
 
 const SELECT_CLASS =
-  'h-9 rounded-md border border-[#27272A] bg-[#09090B] px-3 text-xs text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-400';
+  'h-9 rounded-lg border border-[#27272A] bg-[#09090B] px-3 text-xs text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-400';
 
 function formatTimestamp(iso: string): string {
   const date = new Date(iso);
@@ -40,24 +39,8 @@ function formatTimestamp(iso: string): string {
 }
 
 export function TracesExplorer() {
-  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const initialTraceId = searchParams.get('traceId');
-
-  const simulatorMutation = useMutation({
-    mutationFn: runTrafficSimulator,
-    onSuccess: async (res) => {
-      toast.success(`Simulated ${res.insertedCount} traces`);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['traces'] }),
-        queryClient.invalidateQueries({ queryKey: ['overview-metrics'] }),
-        queryClient.invalidateQueries({ queryKey: ['flagged-alerts'] }),
-      ]);
-    },
-    onError: (err) => {
-      toast.error(getApiErrorMessage(err, 'Failed to run traffic simulator'));
-    },
-  });
 
   const [search, setSearch] = React.useState('');
   const [verdict, setVerdict] = React.useState<TraceVerdict | 'all'>('all');
@@ -106,11 +89,11 @@ export function TracesExplorer() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-50">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-50">
             Live Traces
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Inspect every proxied LLM call, redaction diff, tool call, and AI Advisor report.
+            Inspect every proxied LLM request, redaction diff, tool call, and AI Advisor report.
           </p>
         </div>
 
@@ -199,37 +182,35 @@ export function TracesExplorer() {
       <Card>
         <CardContent className="p-0">
           {tracesQuery.isLoading ? (
-            <div className="space-y-3 p-5">
+            <div className="space-y-3 p-6">
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
           ) : rows.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-10 text-center">
-              <p className="text-sm text-zinc-300">No traces match your current filters.</p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Clear filters or run the simulator to generate 6 realistic guardrail traces.
+            <div className="flex flex-col items-center justify-center p-12 text-center">
+              <p className="text-sm font-medium text-zinc-200">
+                No traces found for your current filters
               </p>
-              <Button
-                type="button"
-                size="sm"
-                className="mt-4"
-                onClick={() => simulatorMutation.mutate()}
-                disabled={simulatorMutation.isPending}
-              >
-                {simulatorMutation.isPending ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Simulating...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5" />
-                    Simulate Agent Traffic
-                  </>
-                )}
-              </Button>
+              <p className="mt-1 max-w-md text-xs text-zinc-500">
+                Send a real request through your workspace Gateway URL or test your guardrails
+                live in the Red-Team Sandbox.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <Button asChild size="sm">
+                  <Link href="/dashboard/connect">
+                    <Plug className="h-3.5 w-3.5" />
+                    Connect Gateway
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/dashboard/red-team">
+                    <FlaskConical className="h-3.5 w-3.5" />
+                    Red-Team Sandbox
+                  </Link>
+                </Button>
+              </div>
             </div>
           ) : (
             <Table>
@@ -264,7 +245,7 @@ export function TracesExplorer() {
                       <TableCell className="whitespace-nowrap font-mono text-xs text-zinc-400">
                         {formatTimestamp(trace.createdAt)}
                       </TableCell>
-                      <TableCell className="max-w-[160px] truncate font-mono text-xs text-zinc-300">
+                      <TableCell className="max-w-[180px] truncate font-mono text-xs text-zinc-300">
                         {trace.sessionId ?? '—'}
                       </TableCell>
                       <TableCell className="font-mono text-xs text-zinc-200">

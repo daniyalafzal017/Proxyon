@@ -111,20 +111,6 @@ export interface OverviewMetricsResponse {
   };
 }
 
-export interface SimulatorRunResponse {
-  workspaceId: string;
-  insertedCount: number;
-  summary: {
-    total: number;
-    allow: number;
-    block: number;
-    redacted: number;
-    hitlPending: number;
-    totalTokens: number;
-    totalCostUsd: number;
-  };
-}
-
 export interface AnalyzeTraceResponse {
   report: AdvisorReport;
   cached: boolean;

@@ -10,7 +10,12 @@ import { AppError } from '../../shared/errors/app-error';
 import { generateLlmAdvisorReport } from './advisor.llm';
 import { buildRuleBasedAdvisorReport } from './advisor.rules';
 
-export type AdvisorSource = 'cache' | 'openai' | 'gemini' | 'rule_based';
+export type AdvisorSource =
+  | 'cache'
+  | 'neon_ai_gateway'
+  | 'openai'
+  | 'gemini'
+  | 'rule_based';
 
 export interface AnalyzeTraceResponse {
   report: AdvisorReport;

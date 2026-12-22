@@ -8,12 +8,20 @@
     "frontend"
   ],
   "scripts": {
+    "build": "npm run build:backend && npm run build:frontend",
     "dev:backend": "npm --workspace=@aegistrace/backend run dev",
+    "dev:frontend": "npm --workspace=@aegistrace/frontend run dev",
     "build:backend": "npm --workspace=@aegistrace/backend run build",
+    "build:frontend": "npm --workspace=@aegistrace/frontend run build",
     "typecheck:backend": "npm --workspace=@aegistrace/backend run typecheck",
-    "db:generate": "npm --workspace=@aegistrace/backend run db:generate",
-    "db:migrate": "npm --workspace=@aegistrace/backend run db:migrate",
-    "db:push": "npm --workspace=@aegistrace/backend run db:push",
-    "db:studio": "npm --workspace=@aegistrace/backend run db:studio"
+    "typecheck:frontend": "npm --workspace=@aegistrace/frontend run typecheck",
+    "db:generate": "drizzle-kit generate --config=backend/drizzle.config.ts",
+    "db:migrate": "drizzle-kit migrate --config=backend/drizzle.config.ts",
+    "db:push": "drizzle-kit push --config=backend/drizzle.config.ts",
+    "db:studio": "drizzle-kit studio --config=backend/drizzle.config.ts"
+  },
+  "dependencies": {
+    "@neon/config": "^1.18.2",
+    "@neon/env": "^2.1.31"
   }
 }

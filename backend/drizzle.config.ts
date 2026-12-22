@@ -1,5 +1,15 @@
-import 'dotenv/config';
+import path from 'node:path';
+import dotenv from 'dotenv';
 import { defineConfig } from 'drizzle-kit';
+
+for (const envPath of [
+  path.resolve(__dirname, '.env'),
+  path.resolve(__dirname, '.env.local'),
+  path.resolve(__dirname, '../.env'),
+  path.resolve(__dirname, '../.env.local'),
+]) {
+  dotenv.config({ path: envPath, override: false });
+}
 
 const migrationUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 
@@ -8,8 +18,12 @@ if (!migrationUrl) {
 }
 
 export default defineConfig({
-  schema: './src/db/schema.ts',
-  out: './drizzle',
+  schema: path
+    .relative(process.cwd(), path.resolve(__dirname, 'src/db/schema.ts'))
+    .replace(/\\/g, '/'),
+  out: path
+    .relative(process.cwd(), path.resolve(__dirname, 'drizzle'))
+    .replace(/\\/g, '/'),
   dialect: 'postgresql',
   dbCredentials: {
     url: migrationUrl,

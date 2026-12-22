@@ -6,8 +6,11 @@ import { advisorRouter } from './features/advisor/advisor.routes';
 import { authRouter } from './features/auth/auth.routes';
 import { gatewayRouter } from './features/gateway/gateway.routes';
 import { healthRouter } from './features/health/health.routes';
+import { neonRouter } from './features/neon/neon.routes';
 import { policiesRouter } from './features/policies/policies.routes';
+import { realtimeRouter } from './features/realtime/realtime.routes';
 import { simulatorRouter } from './features/simulator/simulator.routes';
+import { storageRouter } from './features/storage/storage.routes';
 import { overviewRouter, tracesRouter } from './features/traces/traces.routes';
 import { errorHandler } from './shared/middleware/error-handler';
 import { notFoundHandler } from './shared/middleware/not-found';
@@ -32,6 +35,9 @@ export function createApp(): Express {
   app.use('/api/v1/overview', overviewRouter);
   app.use('/api/v1/simulator', simulatorRouter);
   app.use('/api/v1/advisor', advisorRouter);
+  app.use('/api/v1/storage', storageRouter);
+  app.use('/api/v1/realtime', realtimeRouter);
+  app.use('/api/v1/neon', neonRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -1,0 +1,19 @@
+{
+  "name": "aegistrace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AegisTrace AI Gateway & Agent Observability Monorepo",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace=@aegistrace/backend run dev",
+    "build:backend": "npm --workspace=@aegistrace/backend run build",
+    "typecheck:backend": "npm --workspace=@aegistrace/backend run typecheck",
+    "db:generate": "npm --workspace=@aegistrace/backend run db:generate",
+    "db:migrate": "npm --workspace=@aegistrace/backend run db:migrate",
+    "db:push": "npm --workspace=@aegistrace/backend run db:push",
+    "db:studio": "npm --workspace=@aegistrace/backend run db:studio"
+  }
+}

@@ -1,0 +1,25 @@
+import type { Request, Response } from 'express';
+import { AppError } from '../../shared/errors/app-error';
+import type { LoginInput, SignupInput } from './auth.schema';
+import * as authService from './auth.service';
+
+export async function signupHandler(req: Request, res: Response): Promise<void> {
+  const input = req.body as SignupInput;
+  const result = await authService.signup(input);
+  res.status(201).json(result);
+}
+
+export async function loginHandler(req: Request, res: Response): Promise<void> {
+  const input = req.body as LoginInput;
+  const result = await authService.login(input);
+  res.status(200).json(result);
+}
+
+export async function meHandler(req: Request, res: Response): Promise<void> {
+  if (!req.auth) {
+    throw AppError.unauthorized('Authentication required');
+  }
+
+  const result = await authService.getMe(req.auth.userId);
+  res.status(200).json(result);
+}

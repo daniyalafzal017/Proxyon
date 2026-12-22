@@ -1,26 +1,37 @@
-import axios, { AxiosError } from 'axios';
+import axios, { AxiosError } from "axios";
 
-const TOKEN_STORAGE_KEY = 'aegistrace_auth_token';
+const TOKEN_STORAGE_KEY = "aegistrace_auth_token";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '') || 'http://localhost:4000';
+function normalizeApiUrl(raw?: string): string {
+  const cleaned = raw?.trim().replace(/\/+$/, "");
+  if (!cleaned) {
+    return "http://localhost:4000";
+  }
+  if (/^https?:\/\//i.test(cleaned)) {
+    return cleaned;
+  }
+  const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(cleaned);
+  return `${isLocal ? "http" : "https"}://${cleaned}`;
+}
+
+export const API_BASE_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
 
 export function getAuthToken(): string | null {
-  if (typeof window === 'undefined') {
+  if (typeof window === "undefined") {
     return null;
   }
   return window.localStorage.getItem(TOKEN_STORAGE_KEY);
 }
 
 export function setAuthToken(token: string): void {
-  if (typeof window === 'undefined') {
+  if (typeof window === "undefined") {
     return;
   }
   window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
 }
 
 export function clearAuthToken(): void {
-  if (typeof window === 'undefined') {
+  if (typeof window === "undefined") {
     return;
   }
   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -29,7 +40,7 @@ export function clearAuthToken(): void {
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
   },
   timeout: 30_000,
 });
@@ -52,7 +63,7 @@ interface ApiErrorPayload {
 
 export function getApiErrorMessage(
   error: unknown,
-  fallback = 'Something went wrong. Please try again.',
+  fallback = "Something went wrong. Please try again.",
 ): string {
   if (error instanceof AxiosError) {
     const payload = error.response?.data as ApiErrorPayload | undefined;

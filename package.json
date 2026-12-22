@@ -8,6 +8,7 @@
     "frontend"
   ],
   "scripts": {
+    "start": "npm --workspace=@aegistrace/backend run start",
     "build": "npm run build:backend && npm run build:frontend",
     "dev:backend": "npm --workspace=@aegistrace/backend run dev",
     "dev:frontend": "npm --workspace=@aegistrace/frontend run dev",
